@@ -204,6 +204,9 @@ rm ~/Library/LaunchAgents/com.local.remotenote.plist
 | Phone on cellular, not Wi-Fi | LAN IPs are unreachable from cellular. Confirm Wi-Fi is actually connected. |
 | Guest Wi-Fi network | Many guest networks use AP isolation, which blocks phone→Mac traffic entirely. Use the main network. |
 | Mac sleeps, connection dies | Prevent sleep while serving: `caffeinate -i python3 -m http.server 8000 --bind 0.0.0.0` |
+| Bluetooth remote works on the desktop but does nothing on the iPad | "Connected" in Bluetooth settings does **not** mean iPadOS bound it as a keyboard. Diagnose in one second: open 备忘录 and tap into a note — if the **full on-screen keyboard appears, no hardware keyboard is bound**. See below. |
+| …and the fix for that | Two causes, try in this order. **(1)** Most cheap remotes bond to one host only — turn Bluetooth **off on the desktop**, then retest. **(2)** Put the remote in iOS mode *first*, then on the iPad ⓘ → 忽略此设备 and pair again. Order matters: pairing before switching modes just re-caches the broken binding. |
+| Keys show up in `keytest.html` but the player ignores them | Check what each button actually sends. The player only acts on `ArrowUp` (pause/play), `ArrowLeft` (slower), `ArrowRight` (faster) — anything else is dropped. |
 
 ---
 

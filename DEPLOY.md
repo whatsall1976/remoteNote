@@ -7,7 +7,7 @@ database, no build step, no external CDN requests.
 
 | | |
 |---|---|
-| `index.html` | 9.3 KB (3.2 KB gzipped) |
+| `index.html` | 9.9 KB (3.4 KB gzipped) |
 | `keytest.html` | 6.2 KB (2.7 KB gzipped) |
 | Requests per page load | **1** (everything is inlined) |
 | Bandwidth per visit | ~3 KB gzipped |
@@ -243,6 +243,13 @@ On your phone:
 http://YOUR_SERVER_IP:8080/            → the teleprompter
 http://YOUR_SERVER_IP:8080/keytest.html → the remote key inspector
 ```
+
+Open `keytest.html` whenever a remote misbehaves — it logs the real `key` / `code` /
+`keyCode` for every button, which is the only reliable way to tell "the OS isn't
+delivering anything" apart from "it sends keys the player doesn't map." The
+troubleshooting table in [`LOCAL-DEPLOY.md`](LOCAL-DEPLOY.md#troubleshooting) covers the
+iPadOS pairing trap in particular: **"Connected" in Bluetooth settings does not mean the
+remote is bound as a keyboard.**
 
 Add it to your home screen so it opens without browser chrome:
 Safari 分享 → 添加到主屏幕.
