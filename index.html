@@ -27,6 +27,25 @@
     border: 1px solid #333; background: #1c1c1c; color: #aaa; font-size: 14px;
   }
   .tabs button.on { background: #2a2a2a; color: #fff; border-color: #555; }
+  #toolbar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px; border: 1px solid #333; border-radius: 9px;
+    background: #181818;
+  }
+  #toolbar button, #toolbar select, #editorSpeed {
+    height: 34px; border: 1px solid #3b3b3b; border-radius: 7px;
+    background: #252525; color: #eee; font: inherit;
+  }
+  #toolbar button { min-width: 36px; padding: 0 10px; font-size: 15px; }
+  #toolbar select { padding: 0 8px; }
+  .colorControl {
+    width: 34px; height: 34px; overflow: hidden;
+    border: 1px solid #3b3b3b; border-radius: 7px; background: #252525;
+  }
+  .colorControl input {
+    width: 48px; height: 48px; margin: -7px; padding: 0;
+    border: 0; background: transparent; cursor: pointer;
+  }
   #source, #preview {
     flex: 1; min-height: 0;
     border: 1px solid #333; border-radius: 10px;
@@ -37,8 +56,14 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 14px; line-height: 1.5;
   }
-  #preview { overflow-y: auto; color: #eee; }
+  #preview { overflow-y: auto; color: #eee; outline: none; }
+  #preview:empty::before { content: attr(data-placeholder); color: #666; pointer-events: none; }
   #preview img { max-width: 100%; }
+  .editorSetting {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; color: #aaa; font-size: 14px;
+  }
+  #editorSpeed { min-width: 108px; padding: 0 10px; }
   .hide { display: none !important; }
   #play {
     padding: 15px; border: 0; border-radius: 10px;
@@ -100,13 +125,40 @@
 <div id="editor">
   <h1>遥控提示词</h1>
   <div class="tabs">
-    <button id="tabSource" class="on">源码</button>
-    <button id="tabPreview">预览</button>
+    <button id="tabVisual" class="on">编辑</button>
+    <button id="tabSource">HTML</button>
   </div>
-  <textarea id="source" placeholder="在这里粘贴或编写 HTML…"></textarea>
-  <div id="preview" class="hide"></div>
+  <div id="toolbar" aria-label="文字格式">
+    <button type="button" id="formatBold" aria-label="粗体"><b>B</b></button>
+    <button type="button" id="formatItalic" aria-label="斜体"><i>I</i></button>
+    <select id="fontSize" aria-label="字号">
+      <option value="2">小字</option>
+      <option value="3" selected>正文</option>
+      <option value="4">大字</option>
+      <option value="5">特大</option>
+    </select>
+    <label class="colorControl" aria-label="文字颜色">
+      <input type="color" id="fontColor" value="#ffffff" title="文字颜色">
+    </label>
+  </div>
+  <div id="preview" contenteditable="true" data-placeholder="在这里编写提示词…"></div>
+  <textarea id="source" class="hide" placeholder="在这里粘贴或编写 HTML…"></textarea>
+  <div class="editorSetting">
+    <label for="editorSpeed">播放速度</label>
+    <select id="editorSpeed">
+      <option value="0">×0.1</option>
+      <option value="1">×0.25</option>
+      <option value="2">×0.5</option>
+      <option value="3">×0.75</option>
+      <option value="4">×1</option>
+      <option value="5">×1.25</option>
+      <option value="6">×1.5</option>
+      <option value="7">×1.75</option>
+      <option value="8">×2</option>
+    </select>
+  </div>
   <button id="play">▶ 播放</button>
-  <p class="foot">遥控器：↑ 暂停/开始　← 减速　→ 加速</p>
+  <p class="foot">遥控器：↑ 暂停/开始　← 向上滚动　→ 向下滚动</p>
 </div>
 
 <div id="player">
@@ -115,9 +167,9 @@
   <div contenteditable="true" inputmode="none" id="catcher"></div>
   <div id="hud">
     <button id="bPause">⏸</button>
-    <button id="bSlower">−</button>
+    <button id="bUp" aria-label="向上滚动">↑</button>
     <div id="speed">×1<small>速度</small></div>
-    <button id="bFaster">+</button>
+    <button id="bDown" aria-label="向下滚动">↓</button>
     <button id="bExit">✕</button>
   </div>
 </div>
@@ -138,21 +190,64 @@
   var catcher = $('catcher');
 
   // ---------- editor ----------
-  source.value = localStorage.getItem(KEY_HTML) || '';
+  var savedHtml = localStorage.getItem(KEY_HTML) || '';
+  source.value = savedHtml;
+  preview.innerHTML = savedHtml;
+
+  function saveHtml(html) {
+    localStorage.setItem(KEY_HTML, html);
+  }
+
   source.addEventListener('input', function () {
-    localStorage.setItem(KEY_HTML, source.value);
+    editorRange = null;
+    preview.innerHTML = source.value;
+    saveHtml(source.value);
+  });
+  preview.addEventListener('input', function () {
+    source.value = preview.innerHTML;
+    saveHtml(source.value);
   });
 
   function showTab(which) {
     var isSource = which === 'source';
     source.classList.toggle('hide', !isSource);
     preview.classList.toggle('hide', isSource);
+    $('toolbar').classList.toggle('hide', isSource);
     $('tabSource').classList.toggle('on', isSource);
-    $('tabPreview').classList.toggle('on', !isSource);
+    $('tabVisual').classList.toggle('on', !isSource);
     if (!isSource) preview.innerHTML = source.value;
   }
   $('tabSource').addEventListener('click', function () { showTab('source'); });
-  $('tabPreview').addEventListener('click', function () { showTab('preview'); });
+  $('tabVisual').addEventListener('click', function () { showTab('visual'); });
+
+  // Keep the last editor selection while a toolbar control has focus.
+  var editorRange = null;
+  document.addEventListener('selectionchange', function () {
+    var selection = window.getSelection();
+    if (selection.rangeCount && preview.contains(selection.anchorNode)) {
+      editorRange = selection.getRangeAt(0).cloneRange();
+    }
+  });
+
+  function format(command, value) {
+    preview.focus();
+    if (editorRange && preview.contains(editorRange.commonAncestorContainer)) {
+      var selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(editorRange);
+    }
+    document.execCommand('styleWithCSS', false, true);
+    document.execCommand(command, false, value || null);
+    source.value = preview.innerHTML;
+    saveHtml(source.value);
+  }
+
+  $('formatBold').addEventListener('mousedown', function (e) { e.preventDefault(); });
+  $('formatItalic').addEventListener('mousedown', function (e) { e.preventDefault(); });
+  $('formatBold').addEventListener('click', function () { format('bold'); });
+  $('formatItalic').addEventListener('click', function () { format('italic'); });
+  $('fontSize').addEventListener('change', function () { format('fontSize', this.value); });
+  $('fontColor').addEventListener('change', function () { format('foreColor', this.value); });
 
   // ---------- playback state ----------
   var speedIndex = parseInt(localStorage.getItem(KEY_SPEED), 10);
@@ -163,6 +258,7 @@
 
   function renderSpeed() {
     speedLabel.innerHTML = '×' + SPEEDS[speedIndex] + '<small>速度</small>';
+    $('editorSpeed').value = String(speedIndex);
   }
 
   function showFlash(text) {
@@ -201,13 +297,17 @@
     if (!on) wakeHud();
   }
 
-  function changeSpeed(delta) {
-    var next = speedIndex + delta;
-    if (next < 0 || next >= SPEEDS.length) { showFlash('×' + SPEEDS[speedIndex]); return; }
+  function setSpeed(next) {
+    if (next < 0 || next >= SPEEDS.length) return;
     speedIndex = next;
     localStorage.setItem(KEY_SPEED, String(speedIndex));
     renderSpeed();
-    showFlash('×' + SPEEDS[speedIndex]);
+  }
+
+  function scrollByStep(direction) {
+    offset = Math.max(0, Math.min(maxOffset, offset + direction * window.innerHeight * 0.18));
+    scroller.style.transform = 'translate3d(0,' + (-offset) + 'px,0)';
+    showFlash(direction < 0 ? '↑' : '↓');
     wakeHud();
   }
 
@@ -261,10 +361,11 @@
   }
 
   $('play').addEventListener('click', start);
+  $('editorSpeed').addEventListener('change', function () { setSpeed(parseInt(this.value, 10)); });
   $('bExit').addEventListener('click', stop);
   $('bPause').addEventListener('click', function () { setPlaying(!playing); wakeHud(); });
-  $('bSlower').addEventListener('click', function () { changeSpeed(-1); });
-  $('bFaster').addEventListener('click', function () { changeSpeed(1); });
+  $('bUp').addEventListener('click', function () { scrollByStep(-1); });
+  $('bDown').addEventListener('click', function () { scrollByStep(1); });
   scroller.addEventListener('click', wakeHud);
 
   // ---------- remote ----------
@@ -282,8 +383,8 @@
     if (!player.classList.contains('on')) return;
     switch (e.key) {
       case 'ArrowUp':    setPlaying(!playing); wakeHud(); break;
-      case 'ArrowLeft':  changeSpeed(-1); break;
-      case 'ArrowRight': changeSpeed(1); break;
+      case 'ArrowLeft':  scrollByStep(-1); break;
+      case 'ArrowRight': scrollByStep(1); break;
       default: return;
     }
     e.preventDefault();

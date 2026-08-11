@@ -1,8 +1,8 @@
 # 遥控提示词 · remoteNote
 
 A teleprompter that runs in your phone's browser and is driven by a cheap Bluetooth
-remote — so you can start, pause and re-pace your script without ever reaching for the
-screen while you're on camera.
+remote — so you can pause and reposition your script without reaching for the screen
+while you're on camera.
 
 Two static HTML files. No build step, no dependencies, no backend, no tracking.
 
@@ -22,13 +22,14 @@ can just listen for arrow keys. That's the whole idea.
 
 ## What it does
 
-- **Write or paste HTML** — the script pane accepts real markup, so bold, headings and
-  inline images all render in the prompter. Source/preview tabs let you check it first.
+- **Write visually or paste HTML** — the minimal editor supports bold, italic, text
+  colour and font size, with an HTML tab for direct markup and inline images.
 - **Fullscreen scrolling player** with a large, readable type scale that adapts to the
   viewport.
-- **9 speed steps**, ×0.1 through ×2. At ×1 the script advances 10% of the screen height
-  per second.
-- **Remote control** for pause and speed, so your hands stay out of frame.
+- **9 editor-selectable speed steps**, ×0.1 through ×2. At ×1 the script advances 10%
+  of the screen height per second.
+- **Remote control** for pause and manual up/down scrolling, so your hands stay out of
+  frame.
 - **Screen wake lock** so the phone doesn't sleep mid-take (see the caveat below).
 - **Your script never leaves the device.** It lives in `localStorage`; the server only
   ever sends the page itself.
@@ -38,6 +39,20 @@ can just listen for arrow keys. That's the whole idea.
 ## Try it
 
 It's a static file. Open `index.html` in a browser and it works.
+
+### Editor workflow
+
+1. Write in the **编辑** tab. Select text to make it bold or italic, change its size,
+   or choose a colour from the compact toolbar.
+2. Switch to **HTML** when you need to edit the generated markup directly or add markup
+   such as headings and images. The visual and HTML views stay in sync.
+3. Choose a **播放速度** from ×0.1 to ×2. This setting is saved on the device and shown
+   in the player, but it is changed from the editor screen.
+4. Press **播放** to enter the fullscreen teleprompter. Use the pause and up/down buttons
+   on screen, or the equivalent remote keys below.
+
+Both the formatted script and selected speed are restored the next time the page is
+opened on the same device.
 
 To use it on your phone, it needs to be served over the network — the two deployment
 guides cover that:
@@ -54,8 +69,12 @@ guides cover that:
 | Key | Action |
 |---|---|
 | `↑` `ArrowUp` | pause / resume |
-| `←` `ArrowLeft` | slower |
-| `→` `ArrowRight` | faster |
+| `←` `ArrowLeft` | scroll up |
+| `→` `ArrowRight` | scroll down |
+
+Left and right move the script by a small fixed step without changing the selected
+autoplay speed. The player also includes matching ↑ and ↓ buttons for touch control;
+speed is deliberately configured on the editor page instead of with the remote.
 
 Remotes vary a lot in what they actually transmit, and many have separate iOS/Android
 modes that send **different key codes**. Open **`keytest.html`** and press each button —
@@ -94,7 +113,7 @@ at a time), or it's in a host mode iOS won't accept. Full walkthrough in the
 
 | File | Size (gzipped) | |
 |---|---|---|
-| `index.html` | 9.9 KB (3.4 KB) | The whole app — editor and player |
+| `index.html` | 14.0 KB (4.4 KB) | The whole app — editor and player |
 | `keytest.html` | 6.2 KB (2.7 KB) | Bluetooth remote key inspector |
 | `DEPLOY.md` | — | VPS deployment |
 | `LOCAL-DEPLOY.md` | — | Local-network deployment + troubleshooting |
