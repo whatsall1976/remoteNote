@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>遥控提示词</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: #111; color: #eee;
+    font: 15px/1.5 -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    overscroll-behavior: none;
+  }
+
+  /* ---------- editor ---------- */
+  #editor {
+    display: flex; flex-direction: column;
+    height: 100%; padding: 12px; gap: 10px;
+  }
+  h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  .tabs { display: flex; gap: 8px; }
+  .tabs button {
+    flex: 1; padding: 9px; border-radius: 8px;
+    border: 1px solid #333; background: #1c1c1c; color: #aaa; font-size: 14px;
+  }
+  .tabs button.on { background: #2a2a2a; color: #fff; border-color: #555; }
+  #source, #preview {
+    flex: 1; min-height: 0;
+    border: 1px solid #333; border-radius: 10px;
+    background: #181818; padding: 12px;
+  }
+  #source {
+    width: 100%; resize: none; color: #ddd;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 14px; line-height: 1.5;
+  }
+  #preview { overflow-y: auto; color: #eee; }
+  #preview img { max-width: 100%; }
+  .hide { display: none !important; }
+  #play {
+    padding: 15px; border: 0; border-radius: 10px;
+    background: #1f6feb; color: #fff; font-size: 17px; font-weight: 600;
+  }
+  .foot { color: #777; font-size: 12px; text-align: center; margin: 0; }
+
+  /* ---------- player ---------- */
+  #player {
+    position: fixed; inset: 0; z-index: 10;
+    background: #000; overflow: hidden; display: none;
+  }
+  #player.on { display: block; }
+  #scroller {
+    position: absolute; left: 0; right: 0; top: 0;
+    padding: 6vh 5vw 60vh;
+    color: #fff;
+    font-size: clamp(26px, 5.5vw, 60px);
+    line-height: 1.7;
+    will-change: transform;
+  }
+  #scroller img { max-width: 100%; }
+
+  #hud {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+    background: linear-gradient(transparent, rgba(0,0,0,.85));
+    transition: opacity .3s; opacity: 1;
+  }
+  #hud.dim { opacity: 0; pointer-events: none; }
+  #hud button {
+    border: 1px solid #444; background: rgba(30,30,30,.9); color: #fff;
+    border-radius: 10px; font-size: 20px; padding: 12px 16px; min-width: 56px;
+  }
+  #speed {
+    flex: 1; text-align: center; font-size: 18px;
+    font-variant-numeric: tabular-nums; color: #fff;
+  }
+  #speed small { display: block; font-size: 11px; color: #888; margin-top: 2px; }
+
+  #flash {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    background: rgba(0,0,0,.72); color: #fff;
+    padding: 18px 30px; border-radius: 14px;
+    font-size: 34px; font-variant-numeric: tabular-nums;
+    opacity: 0; transition: opacity .25s; pointer-events: none;
+  }
+  #flash.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div id="editor">
+  <h1>遥控提示词</h1>
+  <div class="tabs">
+    <button id="tabSource" class="on">源码</button>
+    <button id="tabPreview">预览</button>
+  </div>
+  <textarea id="source" placeholder="在这里粘贴或编写 HTML…"></textarea>
+  <div id="preview" class="hide"></div>
+  <button id="play">▶ 播放</button>
+  <p class="foot">遥控器：↑ 暂停/开始　← 减速　→ 加速</p>
+</div>
+
+<div id="player">
+  <div id="scroller"></div>
+  <div id="flash"></div>
+  <div id="hud">
+    <button id="bPause">⏸</button>
+    <button id="bSlower">−</button>
+    <div id="speed">×1<small>速度</small></div>
+    <button id="bFaster">+</button>
+    <button id="bExit">✕</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var SPEEDS = [0.1, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+  var BASE = 0.10;                 // 100% speed = 10% of viewport height per second
+  var KEY_HTML = 'remoteNote.html';
+  var KEY_SPEED = 'remoteNote.speed';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var source = $('source'), preview = $('preview');
+  var player = $('player'), scroller = $('scroller');
+  var hud = $('hud'), flash = $('flash'), speedLabel = $('speed');
+
+  // ---------- editor ----------
+  source.value = localStorage.getItem(KEY_HTML) || '';
+  source.addEventListener('input', function () {
+    localStorage.setItem(KEY_HTML, source.value);
+  });
+
+  function showTab(which) {
+    var isSource = which === 'source';
+    source.classList.toggle('hide', !isSource);
+    preview.classList.toggle('hide', isSource);
+    $('tabSource').classList.toggle('on', isSource);
+    $('tabPreview').classList.toggle('on', !isSource);
+    if (!isSource) preview.innerHTML = source.value;
+  }
+  $('tabSource').addEventListener('click', function () { showTab('source'); });
+  $('tabPreview').addEventListener('click', function () { showTab('preview'); });
+
+  // ---------- playback state ----------
+  var speedIndex = parseInt(localStorage.getItem(KEY_SPEED), 10);
+  if (isNaN(speedIndex) || speedIndex < 0 || speedIndex >= SPEEDS.length) speedIndex = 4;
+
+  var playing = false, offset = 0, maxOffset = 0, lastFrame = 0, rafId = 0;
+  var wakeLock = null, hudTimer = 0;
+
+  function renderSpeed() {
+    speedLabel.innerHTML = '×' + SPEEDS[speedIndex] + '<small>速度</small>';
+  }
+
+  function showFlash(text) {
+    flash.textContent = text;
+    flash.classList.add('show');
+    clearTimeout(showFlash.t);
+    showFlash.t = setTimeout(function () { flash.classList.remove('show'); }, 700);
+  }
+
+  function wakeHud() {
+    hud.classList.remove('dim');
+    clearTimeout(hudTimer);
+    hudTimer = setTimeout(function () { hud.classList.add('dim'); }, 2500);
+  }
+
+  function frame(now) {
+    rafId = requestAnimationFrame(frame);
+    if (!lastFrame) { lastFrame = now; return; }
+    var dt = (now - lastFrame) / 1000;
+    lastFrame = now;
+    if (!playing) return;
+
+    offset += window.innerHeight * BASE * SPEEDS[speedIndex] * dt;
+    if (offset >= maxOffset) {
+      offset = maxOffset;
+      setPlaying(false);
+      showFlash('完');
+    }
+    scroller.style.transform = 'translate3d(0,' + (-offset) + 'px,0)';
+  }
+
+  function setPlaying(on) {
+    playing = on;
+    lastFrame = 0;
+    $('bPause').textContent = on ? '⏸' : '▶';
+    if (!on) wakeHud();
+  }
+
+  function changeSpeed(delta) {
+    var next = speedIndex + delta;
+    if (next < 0 || next >= SPEEDS.length) { showFlash('×' + SPEEDS[speedIndex]); return; }
+    speedIndex = next;
+    localStorage.setItem(KEY_SPEED, String(speedIndex));
+    renderSpeed();
+    showFlash('×' + SPEEDS[speedIndex]);
+    wakeHud();
+  }
+
+  // ---------- screen wake lock ----------
+  function requestWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    navigator.wakeLock.request('screen').then(function (lock) {
+      wakeLock = lock;
+    }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && player.classList.contains('on')) {
+      requestWakeLock();
+    }
+  });
+
+  // ---------- start / stop ----------
+  function start() {
+    scroller.innerHTML = source.value;
+    scroller.style.transform = 'translate3d(0,0,0)';
+    offset = 0;
+    player.classList.add('on');
+
+    // measure after layout so maxOffset reflects the rendered content
+    requestAnimationFrame(function () {
+      maxOffset = Math.max(0, scroller.scrollHeight - window.innerHeight * 0.4);
+    });
+
+    renderSpeed();
+    setPlaying(true);
+    wakeHud();
+    requestWakeLock();
+    if (player.requestFullscreen) player.requestFullscreen().catch(function () {});
+    cancelAnimationFrame(rafId);
+    lastFrame = 0;
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function stop() {
+    setPlaying(false);
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+    player.classList.remove('on');
+    scroller.innerHTML = '';
+    if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(function () {});
+    }
+  }
+
+  $('play').addEventListener('click', start);
+  $('bExit').addEventListener('click', stop);
+  $('bPause').addEventListener('click', function () { setPlaying(!playing); wakeHud(); });
+  $('bSlower').addEventListener('click', function () { changeSpeed(-1); });
+  $('bFaster').addEventListener('click', function () { changeSpeed(1); });
+  scroller.addEventListener('click', wakeHud);
+
+  // ---------- remote ----------
+  window.addEventListener('keydown', function (e) {
+    if (!player.classList.contains('on')) return;
+    switch (e.key) {
+      case 'ArrowUp':    setPlaying(!playing); wakeHud(); break;
+      case 'ArrowLeft':  changeSpeed(-1); break;
+      case 'ArrowRight': changeSpeed(1); break;
+      case 'Escape':     stop(); return;
+      default: return;
+    }
+    e.preventDefault();
+  }, true);
+
+  window.addEventListener('resize', function () {
+    if (player.classList.contains('on')) {
+      maxOffset = Math.max(0, scroller.scrollHeight - window.innerHeight * 0.4);
+    }
+  });
+
+  renderSpeed();
+})();
+</script>
+
+</body>
+</html>
