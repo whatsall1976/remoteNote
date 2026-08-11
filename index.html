@@ -88,6 +88,11 @@
     opacity: 0; transition: opacity .25s; pointer-events: none;
   }
   #flash.show { opacity: 1; }
+
+  #catcher {
+    position: absolute; left: 0; top: 0;
+    width: 1px; height: 1px; opacity: 0;
+  }
 </style>
 </head>
 <body>
@@ -107,6 +112,7 @@
 <div id="player">
   <div id="scroller"></div>
   <div id="flash"></div>
+  <div contenteditable="true" inputmode="none" id="catcher"></div>
   <div id="hud">
     <button id="bPause">⏸</button>
     <button id="bSlower">−</button>
@@ -129,6 +135,7 @@
   var source = $('source'), preview = $('preview');
   var player = $('player'), scroller = $('scroller');
   var hud = $('hud'), flash = $('flash'), speedLabel = $('speed');
+  var catcher = $('catcher');
 
   // ---------- editor ----------
   source.value = localStorage.getItem(KEY_HTML) || '';
@@ -237,6 +244,7 @@
     cancelAnimationFrame(rafId);
     lastFrame = 0;
     rafId = requestAnimationFrame(frame);
+    grabKeys();
   }
 
   function stop() {
@@ -244,6 +252,7 @@
     cancelAnimationFrame(rafId);
     rafId = 0;
     player.classList.remove('on');
+    catcher.blur();
     scroller.innerHTML = '';
     if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
     if (document.fullscreenElement && document.exitFullscreen) {
@@ -259,13 +268,22 @@
   scroller.addEventListener('click', wakeHud);
 
   // ---------- remote ----------
+  // iOS Safari only delivers hardware-key events while an editable element has
+  // focus, so keep a hidden catcher focused for as long as the player is on.
+  function grabKeys() {
+    catcher.focus({ preventScroll: true });
+  }
+  catcher.addEventListener('blur', function () {
+    if (player.classList.contains('on')) setTimeout(grabKeys, 0);
+  });
+  catcher.addEventListener('input', function () { catcher.textContent = ''; });
+
   window.addEventListener('keydown', function (e) {
     if (!player.classList.contains('on')) return;
     switch (e.key) {
       case 'ArrowUp':    setPlaying(!playing); wakeHud(); break;
       case 'ArrowLeft':  changeSpeed(-1); break;
       case 'ArrowRight': changeSpeed(1); break;
-      case 'Escape':     stop(); return;
       default: return;
     }
     e.preventDefault();
