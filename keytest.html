@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>遥控器按键检测</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px;
+    background: #111; color: #eee;
+    font: 15px/1.5 -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    min-height: 100vh;
+  }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .hint { color: #999; font-size: 13px; margin: 0 0 14px; }
+  .focusbar {
+    display: block; width: 100%; padding: 14px;
+    background: #1f6feb; color: #fff; border: 0; border-radius: 10px;
+    font-size: 16px; font-weight: 600; margin-bottom: 6px;
+  }
+  .focusbar.ok { background: #1a7f37; }
+  #catcher {
+    position: fixed; left: -9999px; top: 0;
+    width: 1px; height: 1px; opacity: 0;
+  }
+  .status { font-size: 13px; color: #999; margin: 0 0 14px; text-align: center; }
+  .row { display: flex; gap: 8px; margin-bottom: 14px; }
+  .row button {
+    flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #333;
+    background: #1c1c1c; color: #ddd; font-size: 14px;
+  }
+  #log { list-style: none; margin: 0; padding: 0; }
+  #log li {
+    background: #1b1b1b; border: 1px solid #2c2c2c; border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px;
+    animation: pop .18s ease-out;
+  }
+  @keyframes pop { from { transform: scale(.97); opacity: .4 } to { transform: none; opacity: 1 } }
+  #log b { color: #7ee787; font-size: 16px; }
+  #log .meta { color: #8b949e; display: block; margin-top: 3px; word-break: break-all; }
+  #log .tag {
+    display: inline-block; background: #30363d; color: #ccc;
+    border-radius: 4px; padding: 1px 6px; font-size: 11px; margin-right: 6px;
+  }
+  #log .tag.media { background: #6e40c9; color: #fff; }
+  .empty { color: #666; text-align: center; padding: 30px 10px; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<h1>遥控器按键检测</h1>
+<p class="hint">先在系统设置里连接蓝牙遥控器，然后逐个按下按钮，下方会显示每个按钮真实发送的信号。</p>
+
+<button class="focusbar" id="focusBtn">① 点这里激活捕获</button>
+<div contenteditable="true" inputmode="none" id="catcher"></div>
+<p class="status" id="status">未激活 — 请先点上面的按钮</p>
+
+<div class="row">
+  <button id="clearBtn">清空记录</button>
+  <button id="audioBtn">启用媒体键捕获</button>
+</div>
+
+<ul id="log"></ul>
+<div class="empty" id="empty">② 现在按遥控器上的按钮…</div>
+
+<script>
+(function () {
+  var log = document.getElementById('log');
+  var empty = document.getElementById('empty');
+  var status = document.getElementById('status');
+  var catcher = document.getElementById('catcher');
+  var focusBtn = document.getElementById('focusBtn');
+
+  function add(tagText, tagClass, title, meta) {
+    empty.style.display = 'none';
+    var li = document.createElement('li');
+    var tag = document.createElement('span');
+    tag.className = 'tag' + (tagClass ? ' ' + tagClass : '');
+    tag.textContent = tagText;
+    var b = document.createElement('b');
+    b.textContent = title;
+    var m = document.createElement('span');
+    m.className = 'meta';
+    m.textContent = meta;
+    li.appendChild(tag); li.appendChild(b); li.appendChild(m);
+    log.insertBefore(li, log.firstChild);
+    while (log.children.length > 40) log.removeChild(log.lastChild);
+  }
+
+  // ---- keyboard ----
+  function onKey(e) {
+    if (e.repeat) return;
+    var name = e.key === ' ' ? 'Space' : (e.key || '(空)');
+    add('键盘', '', name,
+        'code: ' + (e.code || '—') +
+        '   keyCode: ' + e.keyCode +
+        (e.ctrlKey ? '  +Ctrl' : '') + (e.altKey ? '  +Alt' : '') +
+        (e.shiftKey ? '  +Shift' : '') + (e.metaKey ? '  +Meta' : ''));
+    // stop arrows/space/pageup-down from scrolling the log away
+    if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+         'PageUp', 'PageDown', 'Home', 'End'].indexOf(e.key) !== -1) {
+      e.preventDefault();
+    }
+  }
+  window.addEventListener('keydown', onKey, true);
+  document.addEventListener('keydown', onKey, true);
+
+  // keep the invisible catcher focused so keystrokes are always delivered
+  function grab() {
+    catcher.focus({ preventScroll: true });
+    status.textContent = '已激活 — 按遥控器按钮试试';
+    focusBtn.classList.add('ok');
+    focusBtn.textContent = '① 已激活（若无反应请再点一次）';
+  }
+  focusBtn.addEventListener('click', grab);
+  document.body.addEventListener('click', function (e) {
+    if (e.target.tagName !== 'BUTTON') grab();
+  });
+  catcher.addEventListener('blur', function () {
+    setTimeout(function () { catcher.focus({ preventScroll: true }); }, 0);
+  });
+  catcher.addEventListener('input', function () { catcher.textContent = ''; });
+
+  // ---- media keys (bluetooth headset / media remotes) ----
+  document.getElementById('audioBtn').addEventListener('click', function () {
+    var btn = this;
+    // 1 second of silence, looped, to make the page an active media session
+    var a = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=');
+    a.loop = true;
+    a.volume = 0.001;
+    a.play().then(function () {
+      btn.textContent = '媒体键捕获：已开启';
+      btn.style.background = '#1a7f37';
+      btn.style.color = '#fff';
+      if ('mediaSession' in navigator) {
+        ['play', 'pause', 'stop', 'nexttrack', 'previoustrack',
+         'seekforward', 'seekbackward'].forEach(function (action) {
+          try {
+            navigator.mediaSession.setActionHandler(action, function () {
+              add('媒体键', 'media', action, 'Media Session action');
+            });
+          } catch (err) {}
+        });
+        navigator.mediaSession.metadata = new MediaMetadata({ title: '按键检测中' });
+      }
+    }).catch(function () {
+      btn.textContent = '媒体键捕获失败（浏览器拦截）';
+    });
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    log.innerHTML = '';
+    empty.style.display = '';
+  });
+})();
+</script>
+
+</body>
+</html>
