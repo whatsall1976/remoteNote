@@ -105,29 +105,34 @@
 
   #hud {
     position: absolute; left: 0; right: 0; bottom: 0;
+    display: grid; align-items: center; gap: 2px;
+    padding: 2px calc(10px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+    background: rgba(16,16,16,.96); border-top: 1px solid #353535;
+  }
+  #speedTrack, #playbackButtons {
     display: flex; align-items: center; gap: 6px;
-    padding: 10px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
-    background: linear-gradient(transparent, rgba(0,0,0,.85));
-    transition: opacity .3s; opacity: 1;
+    width: 100%; max-width: 540px; margin-inline: auto;
   }
-  #hud.dim:not(:focus-within) { opacity: 0; pointer-events: none; }
-  #hud > button, #speedControl {
-    border: 1px solid #444; background: rgba(30,30,30,.9); color: #fff;
-    border-radius: 10px;
+  #speedTrack {
+    gap: 10px; padding: 0 4px; color: #ddd;
+    font-size: 13px; font-variant-numeric: tabular-nums; user-select: none;
   }
-  #hud > button {
+  #speedRange {
+    flex: 1; min-width: 0; height: 44px; margin: 0;
+    accent-color: #58a6ff; touch-action: none; cursor: ew-resize;
+  }
+  #playbackButtons button {
     min-width: 44px; min-height: 46px; padding: 0 8px;
-    font-size: 18px; white-space: nowrap;
+    border: 1px solid #444; border-radius: 10px; background: #252525;
+    color: #fff; font-size: 18px; white-space: nowrap;
   }
-  #hud > button:disabled { opacity: .45; }
-  #speedControl {
-    flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
-    min-width: 61px; min-height: 46px; padding: 2px 4px;
-    -webkit-touch-callout: none;
+  #playbackButtons button:disabled { opacity: .45; }
+  .speedNumber {
+    flex: 1; display: flex; justify-content: center; align-items: center;
+    gap: 4px; color: #ddd; font-size: 13px; white-space: nowrap;
   }
-  .speedNumber { display: flex; align-items: center; color: #fff; }
   #speed {
-    width: 2.8em; height: 32px; padding: 0 3px;
+    width: 2.8em; height: 36px; padding: 0 3px;
     border: 1px solid #555; border-radius: 5px; background: #161616; color: inherit;
     font: inherit; font-size: 16px; font-variant-numeric: tabular-nums;
     text-align: center; appearance: textfield;
@@ -135,24 +140,9 @@
   #speed::-webkit-inner-spin-button, #speed::-webkit-outer-spin-button {
     -webkit-appearance: none; margin: 0;
   }
-  #speedToggle {
-    min-height: 32px;
-    padding: 1px 5px; border: 0; background: transparent; color: #ddd;
-    font: inherit; font-size: 13px; white-space: nowrap;
-    touch-action: manipulation; user-select: none;
-  }
-  #speedPanel {
-    position: absolute; bottom: 100%;
-    left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right));
-    max-width: 340px; margin: 0 auto; padding: 8px 12px;
-    display: flex; align-items: center; gap: 10px;
-    border: 1px solid #555; border-radius: 10px; background: #181818; color: #eee;
-    font-variant-numeric: tabular-nums;
-  }
-  #speedPanel[hidden] { display: none; }
-  #speedRange {
-    flex: 1; min-width: 0; height: 32px; margin: 0;
-    accent-color: #58a6ff;
+  @media (min-width: 640px) {
+    #hud { grid-template-columns: minmax(0, 540px) auto; justify-content: center; gap: 16px; padding-top: 8px; }
+    #playbackButtons { width: auto; }
   }
 
   #flash {
@@ -218,19 +208,18 @@
   <div id="flash"></div>
   <div contenteditable="true" inputmode="none" id="catcher"></div>
   <div id="hud">
-    <button type="button" id="bPause" aria-label="暂停">⏸</button>
-    <div id="speedControl">
-      <label class="speedNumber" for="speed">×<input id="speed" type="number" inputmode="decimal" min="0.1" max="2" step="0.1" value="1" aria-label="播放速度倍数"></label>
-      <button type="button" id="speedToggle" aria-label="速度滑块" aria-controls="speedPanel" aria-expanded="false">速度</button>
-    </div>
-    <div id="speedPanel" hidden>
+    <div id="speedTrack">
       <span>×0.1</span>
-      <input id="speedRange" type="range" min="0.1" max="2" step="0.1" value="1" aria-label="播放速度倍数">
-      <span>×2</span>
+      <input id="speedRange" type="range" min="0.1" max="4" step="0.1" value="1" aria-label="播放速度滑块">
+      <span>×4</span>
     </div>
-    <button type="button" id="bZoomOut" aria-label="缩小文字" title="缩小文字">A−</button>
-    <button type="button" id="bZoomIn" aria-label="放大文字" title="放大文字">A+</button>
-    <button type="button" id="bExit" aria-label="退出播放">✕</button>
+    <div id="playbackButtons">
+      <button type="button" id="bPause" aria-label="暂停">⏸</button>
+      <label class="speedNumber" for="speed">速度 ×<input id="speed" type="number" inputmode="decimal" min="0.1" max="4" step="0.1" value="1" aria-label="播放速度倍数"></label>
+      <button type="button" id="bZoomOut" aria-label="缩小文字" title="缩小文字">A−</button>
+      <button type="button" id="bZoomIn" aria-label="放大文字" title="放大文字">A+</button>
+      <button type="button" id="bExit" aria-label="退出播放">✕</button>
+    </div>
   </div>
 </div>
 
@@ -485,13 +474,12 @@
   // ---------- playback state ----------
   var editorSpeed = $('editorSpeed');
   var speedInput = $('speed'), speedRange = $('speedRange');
-  var speedControl = $('speedControl'), speedToggle = $('speedToggle'), speedPanel = $('speedPanel');
   var pauseButton = $('bPause'), zoomOut = $('bZoomOut'), zoomIn = $('bZoomIn');
   var minSpeed = Number(speedRange.min), maxSpeed = Number(speedRange.max);
   var speed = readSpeed();
   var minZoom = 60, maxZoom = 200, zoom = 100;
   var playing = false, offset = 0, maxOffset = 0, lastFrame = 0, rafId = 0;
-  var wakeLock = null, hudTimer = 0;
+  var wakeLock = null;
   var swipe = null;
 
   for (var tenths = minSpeed * 10; tenths <= maxSpeed * 10; tenths++) {
@@ -514,7 +502,8 @@
   function renderSpeed(keepInput) {
     var value = String(speed);
     if (!keepInput) speedInput.value = value;
-    speedRange.value = editorSpeed.value = value;
+    if (speedRange.value !== value) speedRange.value = value;
+    editorSpeed.value = value;
   }
 
   function setSpeed(value, keepInput) {
@@ -535,14 +524,6 @@
     showFlash.t = setTimeout(function () { flash.classList.remove('show'); }, 700);
   }
 
-  function wakeHud() {
-    hud.classList.remove('dim');
-    clearTimeout(hudTimer);
-    if (speedPanel.hidden) {
-      hudTimer = setTimeout(function () { hud.classList.add('dim'); }, 2500);
-    }
-  }
-
   function setOffset(next) {
     offset = Math.max(0, Math.min(maxOffset, next));
     scroller.style.transform = 'translate3d(0,' + (-offset) + 'px,0)';
@@ -561,7 +542,6 @@
     zoomOut.disabled = zoom === minZoom;
     zoomIn.disabled = zoom === maxZoom;
     showFlash('字号 ' + zoom + '%');
-    wakeHud();
   }
 
   function frame(now) {
@@ -583,54 +563,20 @@
     lastFrame = 0;
     pauseButton.textContent = on ? '⏸' : '▶';
     pauseButton.setAttribute('aria-label', on ? '暂停' : '继续播放');
-    if (!on) wakeHud();
   }
 
   function scrollByStep(direction) {
     setOffset(offset + direction * window.innerHeight * 0.18);
     showFlash(direction < 0 ? '↑' : '↓');
-    wakeHud();
   }
 
   // ---------- playback controls ----------
-  var speedHoldTimer = 0, openedOnHold = false;
-
-  function setSpeedPanel(open) {
-    speedPanel.hidden = !open;
-    speedToggle.setAttribute('aria-expanded', String(open));
-    wakeHud();
-  }
-
-  function cancelSpeedHold() {
-    clearTimeout(speedHoldTimer);
-  }
-
-  speedControl.addEventListener('pointerdown', function (e) {
-    if (!e.isPrimary || e.button !== 0) return;
-    if (e.target === speedInput && document.activeElement !== speedInput) e.preventDefault();
-    openedOnHold = false;
-    cancelSpeedHold();
-    speedHoldTimer = setTimeout(function () {
-      openedOnHold = true;
-      setSpeedPanel(true);
-    }, 450);
-    wakeHud();
-  });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (type) {
-    speedControl.addEventListener(type, cancelSpeedHold);
-  });
-  speedControl.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  speedControl.addEventListener('click', function (e) {
-    if (!openedOnHold || e.detail === 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    openedOnHold = false;
-  }, true);
-
-  speedToggle.addEventListener('click', function () { setSpeedPanel(speedPanel.hidden); });
   speedRange.addEventListener('input', function () { setSpeed(speedRange.valueAsNumber); });
+  speedRange.addEventListener('pointerup', function () {
+    // Release focus after the drag so the remote can take over again.
+    setTimeout(function () { speedRange.blur(); }, 0);
+  });
   editorSpeed.addEventListener('change', function () { setSpeed(Number(editorSpeed.value)); });
-  speedInput.addEventListener('click', function () { speedInput.focus(); });
   speedInput.addEventListener('input', function () {
     if (speedInput.validity.valid) setSpeed(speedInput.valueAsNumber, true);
   });
@@ -657,31 +603,45 @@
 
   readingArea.addEventListener('pointerdown', function (e) {
     if (!e.isPrimary || e.button !== 0) return;
-    if (!speedPanel.hidden) setSpeedPanel(false);
     if (hud.contains(document.activeElement)) document.activeElement.blur();
-    wakeHud();
     if (e.pointerType === 'mouse') return;
-    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, active: false };
+    var readingHeight = readingArea.clientHeight - hud.offsetHeight;
+    swipe = {
+      id: e.pointerId, x: e.clientX, y: e.clientY,
+      active: false, fullDistance: Math.max(1, readingHeight * 0.9)
+    };
   });
 
-  readingArea.addEventListener('pointermove', function (e) {
+  function moveSwipe(e) {
     if (!swipe || swipe.id !== e.pointerId) return;
     var delta = swipe.y - e.clientY;
     if (!swipe.active) {
       if (Math.abs(delta) < 8 || Math.abs(delta) < Math.abs(e.clientX - swipe.x)) return;
       swipe.active = true;
+      swipe.startOffset = offset;
       readingArea.setPointerCapture(e.pointerId);
     }
-    setOffset(offset + delta);
-    swipe.y = e.clientY;
-  });
+
+    // Blend finger-distance scrolling into the script endpoint as the swipe grows.
+    var reach = Math.min(1, Math.abs(delta) / swipe.fullDistance) ** 4;
+    var dragOffset = swipe.startOffset + delta;
+    var endpoint = delta > 0 ? maxOffset : 0;
+    setOffset(dragOffset * (1 - reach) + endpoint * reach);
+    if (offset === 0 || offset === maxOffset) {
+      swipe.y = e.clientY;
+      swipe.startOffset = offset;
+    }
+  }
 
   function endSwipe(e) {
     if (!swipe || swipe.id !== e.pointerId) return;
     swipe = null;
-    wakeHud();
   }
-  readingArea.addEventListener('pointerup', endSwipe);
+  readingArea.addEventListener('pointermove', moveSwipe);
+  readingArea.addEventListener('pointerup', function (e) {
+    if (swipe && swipe.active) moveSwipe(e);
+    endSwipe(e);
+  });
   readingArea.addEventListener('pointercancel', endSwipe);
   readingArea.addEventListener('lostpointercapture', function (e) {
     // A child can lose its implicit capture when the reading area takes over.
@@ -710,7 +670,6 @@
 
     renderSpeed();
     setPlaying(true);
-    wakeHud();
     requestWakeLock();
     if (player.requestFullscreen) player.requestFullscreen().catch(function () {});
     cancelAnimationFrame(rafId);
@@ -724,9 +683,6 @@
     cancelAnimationFrame(rafId);
     rafId = 0;
     swipe = null;
-    cancelSpeedHold();
-    setSpeedPanel(false);
-    clearTimeout(hudTimer);
     if (hud.contains(document.activeElement)) document.activeElement.blur();
     player.classList.remove('on');
     catcher.blur();
@@ -739,7 +695,7 @@
 
   $('play').addEventListener('click', start);
   $('bExit').addEventListener('click', stop);
-  pauseButton.addEventListener('click', function () { setPlaying(!playing); wakeHud(); });
+  pauseButton.addEventListener('click', function () { setPlaying(!playing); });
   zoomOut.addEventListener('click', function () { changeZoom(-20); });
   zoomIn.addEventListener('click', function () { changeZoom(20); });
 
@@ -756,7 +712,7 @@
   });
   hud.addEventListener('focusout', function () { setTimeout(grabKeys, 0); });
   hud.addEventListener('click', function (e) {
-    if (e.detail > 0 && e.target.matches('button:focus') && speedPanel.hidden) {
+    if (e.detail > 0 && e.target.matches('button:focus')) {
       e.target.blur();
     }
   });
@@ -764,15 +720,9 @@
 
   window.addEventListener('keydown', function (e) {
     if (!player.classList.contains('on')) return;
-    if (e.key === 'Escape' && !speedPanel.hidden) {
-      setSpeedPanel(false);
-      if (e.target === speedRange) speedToggle.focus();
-      e.preventDefault();
-      return;
-    }
     if (e.target === speedInput || e.target === speedRange) return;
     switch (e.key) {
-      case 'ArrowUp':    setPlaying(!playing); wakeHud(); break;
+      case 'ArrowUp':    setPlaying(!playing); break;
       case 'ArrowLeft':  scrollByStep(-1); break;
       case 'ArrowRight': scrollByStep(1); break;
       default: return;

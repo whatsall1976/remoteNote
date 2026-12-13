@@ -27,7 +27,7 @@ can just listen for arrow keys. That's the whole idea.
   colour and font size, with an HTML tab for direct markup and inline images.
 - **Fullscreen scrolling player** with a large, readable type scale that adapts to the
   viewport, swipe navigation and on-screen text-size controls.
-- **Adjustable playback speed** from ×0.1 to ×2 in ×0.1 steps. At ×1 the script
+- **Adjustable playback speed** from ×0.1 to ×4 in ×0.1 steps. At ×1 the script
   advances 4% of the screen height per second.
 - **Remote control** for pause and manual up/down scrolling, so your hands stay out of
   frame.
@@ -54,9 +54,10 @@ draft. The server creates `.prompts/` on the first save.
 2. Switch to **HTML** when you need to edit the generated markup directly or add markup
    such as headings and images. The visual and HTML views stay in sync.
 3. Choose an initial **播放速度** and press **播放** to enter the fullscreen player.
-4. Swipe up to advance or down to go back. Tap the script to show the controls.
-   Enter a multiplier in the speed box, or press and hold **速度** to open the slider.
-   Use **A−** and **A+** to resize the text during playback.
+4. Swipe up to advance or down to go back. A swipe across about 90% of the reading
+   area reaches the end or beginning.
+5. Drag the speed slider or enter a multiplier in the speed box. The slider and
+   playback buttons stay visible. Use **A−** and **A+** to resize the text.
 
 The current draft and selected speed are restored the next time the same browser opens
 the same address.
