@@ -32,12 +32,22 @@
     padding: 7px; border: 1px solid #333; border-radius: 9px;
     background: #181818;
   }
-  #toolbar button, #toolbar select, #editorSpeed {
+  #toolbar button, #toolbar select, #editorSpeed,
+  #promptControls button, #promptControls select {
     height: 34px; border: 1px solid #3b3b3b; border-radius: 7px;
     background: #252525; color: #eee; font: inherit;
   }
   #toolbar button { min-width: 36px; padding: 0 10px; font-size: 15px; }
   #toolbar select { padding: 0 8px; }
+  #promptControls {
+    display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, auto);
+    gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0;
+  }
+  #promptControls select { min-width: 0; padding: 0 6px; }
+  #promptControls button { padding: 0 8px; }
+  #promptControls :disabled { opacity: .5; }
+  #promptDelete:not(:disabled) { color: #ffaaaa; }
+  #promptStatus { margin: 4px 0 0; color: #aaa; font-size: 12px; overflow-wrap: anywhere; }
   .colorControl {
     width: 34px; height: 34px; overflow: hidden;
     border: 1px solid #3b3b3b; border-radius: 7px; background: #252525;
@@ -124,6 +134,16 @@
 
 <div id="editor">
   <h1>遥控提示词</h1>
+  <div id="promptManager" hidden>
+    <fieldset id="promptControls" aria-label="工作区提示词">
+      <select id="promptList" aria-label="已保存的提示词"></select>
+      <button type="button" id="promptLoad" disabled>加载</button>
+      <button type="button" id="promptNew">新建</button>
+      <button type="button" id="promptSave">保存</button>
+      <button type="button" id="promptDelete" disabled>删除</button>
+    </fieldset>
+    <p id="promptStatus" role="status"></p>
+  </div>
   <div class="tabs">
     <button id="tabVisual" class="on">编辑</button>
     <button id="tabSource">HTML</button>
@@ -181,6 +201,7 @@
   var SPEEDS = [0.1, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
   var BASE = 0.10;                 // 100% speed = 10% of viewport height per second
   var KEY_HTML = 'remoteNote.html';
+  var KEY_DRAFT = 'remoteNote.draft';
   var KEY_SPEED = 'remoteNote.speed';
 
   var $ = function (id) { return document.getElementById(id); };
@@ -190,12 +211,41 @@
   var catcher = $('catcher');
 
   // ---------- editor ----------
-  var savedHtml = localStorage.getItem(KEY_HTML) || '';
-  source.value = savedHtml;
-  preview.innerHTML = savedHtml;
+  var draft = readDraft();
+  var savedPromptHtml = draft.prompt && !draft.dirty ? draft.html : null;
+  var draftStorageFailed = false;
+  source.value = draft.html;
+  preview.innerHTML = draft.html;
+
+  function readDraft() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(KEY_DRAFT));
+      if (saved && typeof saved.html === 'string') return saved;
+    } catch (error) {
+      // Use the legacy browser draft if the workspace draft cannot be read.
+    }
+    var html = localStorage.getItem(KEY_HTML) || '';
+    return { html: html, prompt: null, dirty: Boolean(html) };
+  }
+
+  function storeDraft(html, prompt, dirty) {
+    draft = { html: html, prompt: prompt, dirty: dirty };
+    try {
+      localStorage.setItem(KEY_DRAFT, JSON.stringify(draft));
+      localStorage.removeItem(KEY_HTML);
+      draftStorageFailed = false;
+    } catch (error) {
+      draftStorageFailed = true;
+    }
+  }
 
   function saveHtml(html) {
-    localStorage.setItem(KEY_HTML, html);
+    if (html === draft.html) return;
+    var dirty = draft.prompt ? html !== savedPromptHtml : Boolean(html);
+    var wasDirty = draft.dirty;
+    var wasStorageFailed = draftStorageFailed;
+    storeDraft(html, draft.prompt, dirty);
+    if (dirty !== wasDirty || draftStorageFailed !== wasStorageFailed) renderPromptStatus();
   }
 
   source.addEventListener('input', function () {
@@ -248,6 +298,144 @@
   $('formatItalic').addEventListener('click', function () { format('italic'); });
   $('fontSize').addEventListener('change', function () { format('fontSize', this.value); });
   $('fontColor').addEventListener('change', function () { format('foreColor', this.value); });
+
+  // ---------- workspace prompts ----------
+  var promptList = $('promptList');
+  var promptNames = [];
+
+  function renderPromptStatus(message) {
+    var status = draft.prompt ? '当前：' + draft.prompt.name : '当前：未命名';
+    if (draft.dirty) status += ' · 未保存';
+    if (message) status += ' · ' + message;
+    if (draftStorageFailed) status += ' · 无法保存浏览器草稿';
+    $('promptStatus').textContent = status;
+  }
+
+  function renderPromptList(selected) {
+    promptList.replaceChildren(new Option('工作区提示词', ''));
+    promptNames.sort(function (a, b) { return a.localeCompare(b, 'zh-CN'); });
+    promptNames.forEach(function (name) { promptList.add(new Option(name, name)); });
+    promptList.value = promptNames.includes(selected) ? selected : '';
+    $('promptLoad').disabled = $('promptDelete').disabled = !promptList.value;
+  }
+
+  async function promptRequest(name, options) {
+    var url = 'api/prompts' + (name ? '?name=' + encodeURIComponent(name) : '');
+    var response = await fetch(url, options);
+    if (!(response.headers.get('Content-Type') || '').startsWith('application/json')) {
+      throw new Error('无法连接工作区');
+    }
+    var data = await response.json();
+    if (!response.ok) {
+      var error = new Error(data.error);
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+
+  async function runPromptAction(action) {
+    $('promptControls').disabled = true;
+    try {
+      await action();
+    } catch (error) {
+      renderPromptStatus(error.status ? error.message : '无法连接工作区');
+    } finally {
+      $('promptControls').disabled = false;
+    }
+  }
+
+  function canReplaceDraft() {
+    return !draft.dirty || window.confirm('放弃当前未保存的更改？');
+  }
+
+  function openDraft(html, prompt) {
+    editorRange = null;
+    source.value = html;
+    preview.innerHTML = html;
+    savedPromptHtml = prompt ? html : null;
+    storeDraft(html, prompt, false);
+  }
+
+  function forgetPrompt(name) {
+    if (draft.prompt && draft.prompt.name === name) {
+      savedPromptHtml = null;
+      storeDraft(draft.html, null, Boolean(draft.html));
+    }
+    promptNames = promptNames.filter(function (savedName) { return savedName !== name; });
+    renderPromptList('');
+  }
+
+  promptList.addEventListener('change', function () {
+    $('promptLoad').disabled = $('promptDelete').disabled = !promptList.value;
+  });
+
+  $('promptNew').addEventListener('click', function () {
+    if (!canReplaceDraft()) return;
+    openDraft('', null);
+    renderPromptList('');
+    renderPromptStatus();
+    (source.classList.contains('hide') ? preview : source).focus();
+  });
+
+  $('promptLoad').addEventListener('click', function () {
+    runPromptAction(async function () {
+      var note = await promptRequest(promptList.value);
+      if (!canReplaceDraft()) return;
+      openDraft(note.html, { name: note.name, version: note.version });
+      renderPromptStatus('已加载');
+    });
+  });
+
+  $('promptSave').addEventListener('click', function () {
+    runPromptAction(async function () {
+      var current = draft.prompt;
+      var name = current ? current.name : (window.prompt('提示词名称') || '').trim();
+      if (!name) return;
+      var html = draft.html;
+      var headers = { 'Content-Type': 'application/json' };
+      if (current) headers['If-Match'] = current.version;
+      else headers['If-None-Match'] = '*';
+      var saved;
+      try {
+        saved = await promptRequest(name, {
+          method: 'PUT', headers: headers, body: JSON.stringify({ html: html })
+        });
+      } catch (error) {
+        if (current && error.status === 404) forgetPrompt(name);
+        throw error;
+      }
+      savedPromptHtml = html;
+      storeDraft(draft.html, saved, draft.html !== html);
+      if (!promptNames.includes(saved.name)) promptNames.push(saved.name);
+      renderPromptList(saved.name);
+      renderPromptStatus('已保存');
+    });
+  });
+
+  $('promptDelete').addEventListener('click', function () {
+    runPromptAction(async function () {
+      var name = promptList.value;
+      if (!window.confirm('删除「' + name + '」？')) return;
+      await promptRequest(name, { method: 'DELETE' });
+      forgetPrompt(name);
+      renderPromptStatus('已删除');
+    });
+  });
+
+  if (location.protocol === 'http:' || location.protocol === 'https:') {
+    promptRequest().then(function (data) {
+      promptNames = data.names;
+      renderPromptList(draft.prompt && draft.prompt.name);
+      renderPromptStatus();
+      $('promptManager').hidden = false;
+    }).catch(function (error) {
+      if (!error.status) return;
+      renderPromptList('');
+      renderPromptStatus(error.message);
+      $('promptManager').hidden = false;
+    });
+  }
 
   // ---------- playback state ----------
   var speedIndex = parseInt(localStorage.getItem(KEY_SPEED), 10);

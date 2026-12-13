@@ -2,22 +2,22 @@
 
 ## Resource footprint — the short answer
 
-Yes, it's genuinely tiny. This is a **100% static, client-side app**: no backend, no
-database, no build step, no external CDN requests.
+This guide deploys the static editor and player. The workspace prompt library is
+available with the separate [local server](LOCAL-DEPLOY.md).
 
 | | |
 |---|---|
-| `index.html` | 9.9 KB (3.4 KB gzipped) |
+| `index.html` | 21 KB (6.3 KB gzipped) |
 | `keytest.html` | 6.2 KB (2.7 KB gzipped) |
-| Requests per page load | **1** (everything is inlined) |
-| Bandwidth per visit | ~3 KB gzipped |
+| Requests per editor load | 2, including workspace server detection |
+| Editor HTML transfer | ~6.3 KB with gzip |
 | Server CPU while you use it | **zero** |
 | Server RAM | ~3–10 MB (one nginx worker) |
-| Disk | < 20 KB |
+| Disk for the two pages | ~27 KB |
 
 The important part: **your script text never touches the server.** It's stored in the
 browser's `localStorage`, and all scrolling/timing runs in your phone's JS. After the
-initial ~3 KB load, a two-hour teleprompter session generates **no server traffic at
+page loads, a two-hour teleprompter session generates **no server traffic at
 all**. You could serve a thousand people a day off the cheapest VPS tier and not notice.
 
 It will not meaningfully affect anything else running on that box.

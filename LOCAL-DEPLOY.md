@@ -14,7 +14,7 @@ From the project folder:
 ipconfig getifaddr en1 || ipconfig getifaddr en0
 
 # 2. start the server (leave this terminal open)
-python3 -m http.server 8000 --bind 0.0.0.0
+python3 server.py --bind 0.0.0.0
 ```
 
 Then on the iPhone, open Safari and go to:
@@ -56,12 +56,12 @@ Look for `Hardware Port: Wi-Fi` and note the `Device:` line under it.
 ## Starting the server
 
 ```bash
-cd /Volumes/sandisk/1computer/my_projects/github/GeneralApp/remoteNote
-python3 -m http.server 8000 --bind 0.0.0.0
+cd /path/to/remoteNote
+python3 server.py --bind 0.0.0.0
 ```
 
-`--bind 0.0.0.0` is the part that matters — without it, Python listens only on loopback
-and the phone cannot reach it.
+`--bind 0.0.0.0` lets your phone connect over Wi-Fi. By default the server listens on
+`127.0.0.1` for use from your Mac.
 
 Leave that terminal window open. `Ctrl+C` stops the server.
 
@@ -80,16 +80,11 @@ Expect `HTTP/1.0 200 OK`.
 > `curl http://localhost:8000` fails with a connection error even though the server is
 > running perfectly. This is confusing enough that it's worth remembering.
 
-### A note on what gets shared
+### Workspace prompts
 
-`python3 -m http.server` serves **the entire folder**, including `.git/`. On your own
-home Wi-Fi that's a non-issue. If you're on a network you don't control (café, office,
-hotel), serve a clean copy instead:
-
-```bash
-mkdir -p /tmp/rn && cp index.html keytest.html /tmp/rn/
-python3 -m http.server 8000 --bind 0.0.0.0 --directory /tmp/rn
-```
+The prompt library is shared by browsers connected to this server. A named save creates
+an HTML file in the checkout's gitignored `.prompts/` directory. Use the Wi-Fi bind
+option on a trusted network because connected devices can read and edit the library.
 
 ---
 
@@ -139,9 +134,8 @@ In Safari: **分享 → 添加到主屏幕**.
 
 ## Optional: start automatically at login
 
-If you'd rather not run the command every time, register it as a launchd agent — the
-macOS equivalent of the systemd unit in `DEPLOY.md`. It starts at login and restarts if
-it ever dies.
+To start the server at login, replace `/path/to/remoteNote` with your checkout's
+absolute path and register a launchd agent.
 
 ```bash
 mkdir -p ~/Library/LaunchAgents
@@ -156,13 +150,9 @@ cat > ~/Library/LaunchAgents/com.local.remotenote.plist <<'EOF'
     <key>ProgramArguments</key>
     <array>
         <string>/usr/bin/python3</string>
-        <string>-m</string>
-        <string>http.server</string>
-        <string>8000</string>
+        <string>/path/to/remoteNote/server.py</string>
         <string>--bind</string>
         <string>0.0.0.0</string>
-        <string>--directory</string>
-        <string>/Volumes/sandisk/1computer/my_projects/github/GeneralApp/remoteNote</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
@@ -203,7 +193,7 @@ rm ~/Library/LaunchAgents/com.local.remotenote.plist
 | Phone connects but page is blank/old | Hard-refresh: hold reload in Safari → 请求桌面网站, or close the tab and reopen. |
 | Phone on cellular, not Wi-Fi | LAN IPs are unreachable from cellular. Confirm Wi-Fi is actually connected. |
 | Guest Wi-Fi network | Many guest networks use AP isolation, which blocks phone→Mac traffic entirely. Use the main network. |
-| Mac sleeps, connection dies | Prevent sleep while serving: `caffeinate -i python3 -m http.server 8000 --bind 0.0.0.0` |
+| Mac sleeps, connection dies | Run `caffeinate -i python3 server.py --bind 0.0.0.0` from the repo to prevent sleep while serving. |
 | Bluetooth remote works on the desktop but does nothing on the iPad | "Connected" in Bluetooth settings does **not** mean iPadOS bound it as a keyboard. Diagnose in one second: open 备忘录 and tap into a note — if the **full on-screen keyboard appears, no hardware keyboard is bound**. See below. |
 | …and the fix for that | Two causes, try in this order. **(1)** Most cheap remotes bond to one host only — turn Bluetooth **off on the desktop**, then retest. **(2)** Put the remote in iOS mode *first*, then on the iPad ⓘ → 忽略此设备 and pair again. Order matters: pairing before switching modes just re-caches the broken binding. |
 | Keys show up in `keytest.html` but the player ignores them | Check what each button actually sends. The player only acts on `ArrowUp` (pause/play), `ArrowLeft` (slower), `ArrowRight` (faster) — anything else is dropped. |

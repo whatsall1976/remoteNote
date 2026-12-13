@@ -4,7 +4,8 @@ A teleprompter that runs in your phone's browser and is driven by a cheap Blueto
 remote — so you can pause and reposition your script without reaching for the screen
 while you're on camera.
 
-Two static HTML files. No build step, no dependencies, no backend, no tracking.
+Two standalone HTML pages and an optional workspace server using Python's standard
+library. No build step or tracking.
 
 > **Heads up:** the app's interface is in **Simplified Chinese**. The code and these docs
 > are in English. Nothing else is localised yet.
@@ -31,14 +32,20 @@ can just listen for arrow keys. That's the whole idea.
 - **Remote control** for pause and manual up/down scrolling, so your hands stay out of
   frame.
 - **Screen wake lock** so the phone doesn't sleep mid-take (see the caveat below).
-- **Your script never leaves the device.** It lives in `localStorage`; the server only
-  ever sends the page itself.
+- **Browser drafts** are restored on the same device. The workspace server adds a
+  library of named HTML files under the repo's gitignored `.prompts/` directory.
 
 ---
 
 ## Try it
 
-It's a static file. Open `index.html` in a browser and it works.
+Open `index.html` directly for the editor and player. For the workspace prompt library,
+run `python3 server.py` from the repo and open `http://127.0.0.1:8000/`.
+
+**新建** starts a blank draft. **保存** names a new prompt or updates the one you're
+editing. Select a saved prompt and press **加载** to open it or **删除** to remove it.
+If you delete the prompt you're editing, its content stays in the editor as an unnamed
+draft. The server creates `.prompts/` on the first save.
 
 ### Editor workflow
 
@@ -51,16 +58,16 @@ It's a static file. Open `index.html` in a browser and it works.
 4. Press **播放** to enter the fullscreen teleprompter. Use the pause and up/down buttons
    on screen, or the equivalent remote keys below.
 
-Both the formatted script and selected speed are restored the next time the page is
-opened on the same device.
+The current draft and selected speed are restored the next time the same browser opens
+the same address.
 
 To use it on your phone, it needs to be served over the network — the two deployment
 guides cover that:
 
 | Guide | For |
 |---|---|
-| [`LOCAL-DEPLOY.md`](LOCAL-DEPLOY.md) | Serve from your own machine over Wi-Fi. Zero setup, uses the Python that already ships with macOS. Best for rehearsing at home. |
-| [`DEPLOY.md`](DEPLOY.md) | Always-on VPS, reachable anywhere. Also the only path to real HTTPS. |
+| [`LOCAL-DEPLOY.md`](LOCAL-DEPLOY.md) | Serve from your own machine over Wi-Fi with the workspace prompt library. |
+| [`DEPLOY.md`](DEPLOY.md) | Deploy the static editor and player on an always-on VPS. |
 
 ---
 
@@ -103,22 +110,21 @@ at a time), or it's in a host mode iOS won't accept. Full walkthrough in the
   plain `http://` to a bare IP. Everything else still works, but your screen will dim on
   its normal timer. Either set the phone to never auto-lock while filming, or set up
   HTTPS — `DEPLOY.md` shows how to get a real certificate without buying a domain.
-- **Your script is per-device and not backed up.** `localStorage` is not synced. Clearing
-  site data wipes it. Keep the master copy of anything important somewhere else.
+- Clearing browser site data removes the current draft. Named workspace prompts live
+  on the machine running `server.py`; back up `.prompts/` separately from Git.
 - **The script pane renders raw HTML**, by design. Don't paste markup you don't trust.
 
 ---
 
 ## Files
 
-| File | Size (gzipped) | |
-|---|---|---|
-| `index.html` | 14.0 KB (4.4 KB) | The whole app — editor and player |
-| `keytest.html` | 6.2 KB (2.7 KB) | Bluetooth remote key inspector |
-| `DEPLOY.md` | — | VPS deployment |
-| `LOCAL-DEPLOY.md` | — | Local-network deployment + troubleshooting |
-
-One request per page load; everything is inlined. No CDN, no fonts, no analytics.
+| File | Purpose |
+|---|---|
+| `index.html` | Editor and player |
+| `keytest.html` | Bluetooth remote key inspector |
+| `server.py` | Local HTTP server for the workspace prompt library |
+| `DEPLOY.md` | VPS deployment |
+| `LOCAL-DEPLOY.md` | Local-network deployment and troubleshooting |
 
 ---
 
